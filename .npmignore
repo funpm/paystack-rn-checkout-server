@@ -1,0 +1,9 @@
+example/
+server.js
+.env
+.env.example
+tsconfig.json
+node_modules/
+*.log
+.claude/
+mnt/

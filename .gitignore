@@ -1,0 +1,18 @@
+node_modules/
+.env
+
+# Expo
+example/node_modules/
+example/.expo/
+example/dist/
+
+# Build artifacts
+*.tgz
+dist/
+
+# OS
+.DS_Store
+
+# Internal
+mnt/
+.claude/
