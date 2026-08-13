@@ -26,7 +26,10 @@ import {
 //   npx ngrok http 3001
 //   npx cloudflared tunnel --url http://localhost:3001
 //
-const API_URL = 'https://your-tunnel-url-here.ngrok-free.app';
+// Android Emulator: 'localhost' refers to the emulator itself, not your
+// Mac — use 10.0.2.2 (the emulator's alias for the host loopback) instead.
+// iOS Simulator: 'localhost' works as-is since it shares the host's network.
+const API_URL = 'http://10.0.2.2:3001';
 
 const GREEN = '#00C853';
 
