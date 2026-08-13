@@ -64,6 +64,13 @@ export function buildCheckoutUrl(accessCode: string): string {
   return `https://checkout.paystack.com/${encodeURIComponent(accessCode)}`;
 }
 
+// Mirrors react-native-webview's own origin extraction so the value we
+// whitelist is matched the same way it checks navigations internally.
+export function getUrlOrigin(url: string): string {
+  const result = /^[A-Za-z][A-Za-z0-9+\-.]+:(\/\/)?[^/]*/.exec(url);
+  return result === null ? '' : result[0];
+}
+
 export function validateTransaction(transaction: {
   access_code?: string;
   authorization_url?: string;

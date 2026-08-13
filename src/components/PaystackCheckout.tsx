@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState, useEffect } from 'react';
+import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import type { WebViewNavigation, WebViewMessageEvent } from 'react-native-webview';
+import type { WebViewNavigation, WebViewMessageEvent, WebViewProps } from 'react-native-webview';
 import type {
   PaystackCheckoutConfig,
   CheckoutSuccessData,
@@ -23,6 +23,7 @@ import {
   detectCancelRedirect,
   buildCheckoutUrl,
   validateTransaction,
+  getUrlOrigin,
   DEFAULT_CALLBACK_URL,
 } from '../utils/url';
 import { getInjectedJavaScript } from '../utils/injectedJs';
@@ -84,6 +85,23 @@ interface PaystackCheckoutProps extends PaystackCheckoutConfig {
    * @default 1500
    */
   autoCloseDelay?: number;
+  /**
+   * Overrides for the underlying `<WebView />` props (e.g. `domStorageEnabled`,
+   * `cacheEnabled`, `thirdPartyCookiesEnabled`, `sharedCookiesEnabled`).
+   *
+   * The SDK ships defaults that are required for Paystack's checkout page to
+   * render and for 3-D Secure / bank OTP redirects to complete — only use this
+   * if you've confirmed a different value is needed for your case.
+   *
+   * Core props wired internally (`ref`, `source`, `onNavigationStateChange`,
+   * `onMessage`, `onError`, `onHttpError`, `onLoadEnd`, `injectedJavaScript`)
+   * cannot be overridden this way, since doing so would break success/cancel
+   * detection.
+   *
+   * @example
+   * webViewProps={{ thirdPartyCookiesEnabled: false }}
+   */
+  webViewProps?: Partial<WebViewProps>;
 }
 
 export function PaystackCheckout({
@@ -105,6 +123,7 @@ export function PaystackCheckout({
   showCloseButton = true,
   autoClose = false,
   autoCloseDelay = 1500,
+  webViewProps,
 }: PaystackCheckoutProps) {
   const providerConfig = usePaystackConfig();
   const callbackUrl =
@@ -112,6 +131,16 @@ export function PaystackCheckout({
   const verifyEndpoint = propVerifyEndpoint || providerConfig.verifyEndpoint;
   const verifyDelay = propVerifyDelay ?? providerConfig.verifyDelay ?? 2000;
   const verifyRetries = propVerifyRetries ?? providerConfig.verifyRetries ?? 3;
+
+  // The WebView's own origin whitelist gate runs before our navigation-based
+  // success detection — if callbackUrl's origin isn't whitelisted, the
+  // redirect never reaches handleNavigationChange. Instead react-native-webview
+  // treats it as a blocked navigation and opens it in an external browser.
+  const originWhitelist = useMemo(() => {
+    const base = ['https://*.paystack.com', 'https://paystack.com'];
+    const callbackOrigin = getUrlOrigin(callbackUrl);
+    return callbackOrigin ? [...base, callbackOrigin] : base;
+  }, [callbackUrl]);
 
   const webViewRef = useRef<WebView>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -321,6 +350,27 @@ export function PaystackCheckout({
               ref={webViewRef}
               source={{ uri: checkoutUrl }}
               style={styles.webview}
+              javaScriptEnabled
+              // Paystack's checkout page is a modern SPA that reads/writes
+              // localStorage during its own boot sequence and relies on
+              // cookies for the 3-D Secure / bank OTP redirect step — disabling
+              // any of these causes a silent JS error that leaves the page blank.
+              domStorageEnabled
+              cacheEnabled
+              thirdPartyCookiesEnabled
+              sharedCookiesEnabled
+              startInLoadingState
+              originWhitelist={originWhitelist}
+              mixedContentMode="never"
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              scalesPageToFit={Platform.OS === 'android'}
+              userAgent={
+                Platform.OS === 'android'
+                  ? 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+                  : undefined
+              }
+              {...webViewProps}
               onNavigationStateChange={handleNavigationChange}
               onMessage={handleMessage}
               onError={handleWebViewError}
@@ -334,22 +384,6 @@ export function PaystackCheckout({
               }}
               onLoadEnd={() => setIsLoading(false)}
               injectedJavaScript={getInjectedJavaScript(callbackUrl)}
-              javaScriptEnabled
-              domStorageEnabled={false}
-              thirdPartyCookiesEnabled={false}
-              sharedCookiesEnabled={false}
-              cacheEnabled={false}
-              startInLoadingState
-              originWhitelist={['https://*.paystack.com', 'https://paystack.com']}
-              mixedContentMode="never"
-              allowsInlineMediaPlayback
-              mediaPlaybackRequiresUserAction={false}
-              scalesPageToFit={Platform.OS === 'android'}
-              userAgent={
-                Platform.OS === 'android'
-                  ? 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
-                  : undefined
-              }
             />
             {isLoading && (
               <View style={styles.loadingOverlay}>

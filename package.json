@@ -1,6 +1,6 @@
 {
   "name": "@funpm/paystack-rn-checkout-server",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "A robust Paystack payment SDK for React Native & Expo. Backend-initialized, WebView-powered checkout with proper lifecycle management — success handling, redirect control, polling, and deep link support.",
   "main": "src/index.ts",
   "types": "src/index.ts",

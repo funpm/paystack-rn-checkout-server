@@ -344,6 +344,7 @@ The main checkout component. Renders a full-screen modal with a WebView.
 | `renderCloseButton` | `(onClose: () => void) => ReactNode` | No | Replace the default close button |
 | `renderLoading` | `() => ReactNode` | No | Replace the default loading state |
 | `renderError` | `(error: CheckoutError, onRetry: () => void) => ReactNode` | No | Replace the default error state |
+| `webViewProps` | `Partial<WebViewProps>` | No | Override the underlying `<WebView />` props (e.g. `domStorageEnabled`, `thirdPartyCookiesEnabled`). Core props wired internally for success/cancel detection cannot be overridden this way. Shipped defaults are what Paystack's checkout page needs to render — only set this if you've confirmed you need something different. |
 
 ### `usePaystackCheckout(options)`
 
@@ -425,6 +426,30 @@ The `callback_url` is how Paystack tells your app "payment is done." In a web ap
 **Your backend's `callback_url` and the SDK's `callbackUrl` prop must match.**
 
 The default `https://paystack-rn-checkout.localhost/callback` is intentionally unresolvable — the WebView catches it before any network request goes out.
+
+## Manual QA Checklist
+
+The WebView firing `onLoadEnd` only means the network request for the checkout
+page succeeded — it does **not** mean Paystack's checkout UI actually
+rendered. A page can load successfully and still throw during its own JS
+bootstrap (e.g. if a browser API it depends on is unavailable), leaving a
+blank screen with no `onError`/`onHttpError` signal, since that's a runtime
+error inside the page, not a network failure.
+
+Before shipping a release that touches `PaystackCheckout` or its `WebView`
+configuration, manually verify on a real device (simulators can behave
+differently for storage/cookies):
+
+1. Open the checkout for a test transaction and confirm you see the actual
+   **payment method fields** (card input, bank list, etc.) — not just that
+   the loading spinner disappears.
+2. Complete a **test card payment that requires 3-D Secure / OTP** end-to-end
+   and confirm the OTP redirect renders and the flow reaches `onSuccess`.
+   This step depends on cookies and cross-origin resources, so it's the one
+   most likely to regress if `thirdPartyCookiesEnabled` / `sharedCookiesEnabled`
+   are ever turned off.
+3. Repeat on both iOS and Android — WebView storage/cookie behavior differs
+   per platform.
 
 ## Customization
 
